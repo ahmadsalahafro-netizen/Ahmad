@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>نظام إدارة الطرود الميداني</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    * {
+      font-family: 'Cairo', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, textarea, select {
+      user-select: text;
+    }
+    body {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    /* شريط تمرير مخفي للقوائم الأفقية */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* تثبيت حجم كروت السلال لمنع أي تمدد أو زووم */
+    .basket-card {
+      height: 205px;
+      min-height: 205px;
+      max-height: 205px;
+      overflow: hidden;
+    }
+    /* أنماط خاصة بالطباعة وتصدير PDF */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #pdf-print-area, #pdf-print-area * {
+        visibility: visible !important;
+      }
+      #pdf-print-area {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 16px !important;
+        z-index: 99999 !important;
+        overflow: visible !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="pb-24">
+
+  <!-- الهيدر العلوي -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md px-3 py-2.5 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center text-slate-950 font-extrabold text-lg shadow">
+        <i class="fa-solid fa-box-open"></i>
+      </div>
+      <div>
+        <h1 class="text-sm font-extrabold leading-tight">مدير الطرود الميداني</h1>
+        <div class="flex items-center gap-1 text-[11px] text-slate-300">
+          <i class="fa-solid fa-location-dot text-emerald-400"></i>
+          <span>خط السير:</span>
+          <input id="currentCityInput" type="text" value="مدينة إدكو" onchange="updateCurrentCity(this.value)"
+            class="bg-slate-800 text-emerald-300 font-bold px-1.5 py-0.5 rounded border border-slate-700 w-24 text-[11px] focus:outline-none focus:border-emerald-400" />
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button onclick="openAddOrderModal()" class="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shadow flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-plus"></i>
+        <span>أوردر / دفعة</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- إشعار Toast عائم -->
+  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2 transition-all">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastMsg">تم التنفيذ</span>
+  </div>
+
+  <!-- المحتوى الرئيسي حسب التبويب -->
+  <main id="appContent" class="px-2.5 pt-2.5 max-w-2xl mx-auto">
+    <!-- يتم حقن الواجهة هنا عبر JS -->
+  </main>
+
+  <!-- شريط التنقل السفلي للموبايل -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-lg grid grid-cols-5 text-[11px] font-bold text-slate-500">
+    <button onclick="switchTab('review')" id="nav-review" class="py-2 flex flex-col items-center justify-center gap-0.5 relative">
+      <i class="fa-solid fa-clipboard-check text-base"></i>
+      <span>المراجعة</span>
+      <span id="badge-review" class="hidden absolute top-1 right-3 bg-rose-600 text-white text-[10px] font-extrabold px-1.5 rounded-full">0</span>
+    </button>
+    <button onclick="switchTab('work')" id="nav-work" class="py-2 flex flex-col items-center justify-center gap-0.5">
+      <i class="fa-solid fa-table-list text-base"></i>
+      <span>حيز الشغل</span>
+    </button>
+    <button onclick="switchTab('baskets')" id="nav-baskets" class="py-2 flex flex-col items-center justify-center gap-0.5">
+      <i class="fa-solid fa-basket-shopping text-base"></i>
+      <span>السلال</span>
+    </button>
+    <button onclick="switchTab('journal')" id="nav-journal" class="py-2 flex flex-col items-center justify-center gap-0.5">
+      <i class="fa-solid fa-book-open text-base"></i>
+      <span>اليومية</span>
+    </button>
+    <button onclick="switchTab('companies')" id="nav-companies" class="py-2 flex flex-col items-center justify-center gap-0.5">
+      <i class="fa-solid fa-building text-base"></i>
+      <span>الشركات</span>
+    </button>
+  </nav>
+
+  <!-- ================= النوافذ المنبثقة (Modals) ================= -->
+
+  <!-- 1. نافذة إضافة أوردر أو دفعة صور -->
+  <div id="addOrderModal" class="fixed inset-0 z-40 hidden bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-2">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+        <h2 class="font-extrabold text-sm flex items-center gap-2">
+          <i class="fa-solid fa-camera text-emerald-400"></i>
+          <span>إدخال أوردر جديد أو دفعة صور</span>
+        </h2>
+        <button onclick="closeModal('addOrderModal')" class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-300">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3 text-xs">
+        <!-- الخطوة 1: اختيار الشركة -->
+        <div class="bg-amber-50 border border-amber-200 p-3 rounded-2xl">
+          <label class="block font-extrabold text-amber-900 mb-1">1. حدد الشركة / المورد أولاً (إجباري):</label>
+          <select id="newOrderCompanySelect" onchange="onNewOrderCompanyChange()" class="w-full p-2.5 rounded-xl border border-amber-300 bg-white font-bold text-slate-800 focus:outline-none">
+            <!-- تملأ تلقائياً -->
+          </select>
+        </div>
+
+        <!-- الخطوة 2: إجبارية الصورة (كاميرا / استوديو متعدد / صورة نصية) -->
+        <div class="bg-slate-50 border border-slate-200 p-3 rounded-2xl space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="font-extrabold text-slate-800">2. صورة الطرد / البوليصة (إجباري):</label>
+            <span class="text-[10px] bg-rose-100 text-rose-700 font-bold px-2 py-0.5 rounded-full">لا يقبل بدون صورة</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow text-center">
+              <i class="fa-solid fa-images"></i>
+              <span>الاستوديو (فردي/دفعة)</span>
+              <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)" />
+            </label>
+            <label class="cursor-pointer bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow text-center">
+              <i class="fa-solid fa-camera"></i>
+              <span>فتح الكاميرا</span>
+              <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
+            </label>
+          </div>
+
+          <!-- بديل صورة نصية سريعة -->
+          <div class="pt-1 border-t border-slate-200">
+            <div class="flex gap-1.5">
+              <input type="text" id="quickNoteImageText" placeholder="أو اكتب كلمة/ملاحظة لتوليد صورة نصية سريعة..." class="flex-1 p-2 rounded-xl border border-slate-300 bg-white text-xs" />
+              <button type="button" onclick="generateTextImage()" class="bg-emerald-600 text-white font-bold px-3 py-2 rounded-xl whitespace-nowrap">
+                توليد صورة
+              </button>
+            </div>
+          </div>
+
+          <!-- معاينة الصور المرفقة -->
+          <div id="uploadedImagesPreview" class="hidden pt-2">
+            <div class="flex items-center justify-between mb-1">
+              <span id="uploadedCountLabel" class="font-extrabold text-emerald-700">تم إرفاق 0 صورة</span>
+              <button type="button" onclick="clearUploadedImages()" class="text-rose-600 font-bold underline">مسح الصور</button>
+            </div>
+            <div id="previewThumbnails" class="flex gap-2 overflow-x-auto py-1"></div>
+          </div>
+        </div>
+
+        <!-- حالة الإدخال الفردي: تظهر الحقول لتعبئتها مباشرة -->
+        <div id="singleOrderFields" class="space-y-2.5 bg-white border border-slate-200 p-3 rounded-2xl">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-slate-700">3. بيانات الأوردر الأساسية:</span>
+            <button type="button" onclick="simulateSmartAIExtract()" class="text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold px-2.5 py-1 rounded-lg flex items-center gap-1">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>قراءة ذكية من الصورة</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 font-bold mb-0.5">اسم العميل</label>
+              <input type="text" id="newOrderName" placeholder="مثال: محمود السيد" class="w-full p-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+            <div>
+              <label class="block text-slate-500 font-bold mb-0.5">قيمة الأوردر (جنيه)</label>
+              <input type="number" id="newOrderPrice" placeholder="0" class="w-full p-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 font-bold mb-0.5">تليفون العميل</label>
+              <input type="tel" id="newOrderPhone" placeholder="010xxxxxxxx" class="w-full p-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+            <div>
+              <label class="block text-slate-500 font-bold mb-0.5">رقم الراسل (أو الشركة)</label>
+              <input type="tel" id="newOrderSenderPhone" placeholder="تلقائي برقم الشركة" class="w-full p-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-500 font-bold mb-0.5">العنوان التفصيلي</label>
+            <input type="text" id="newOrderAddress" placeholder="المدينة - الشارع - علامة مميزة" class="w-full p-2 rounded-xl border border-slate-300 font-bold" />
+          </div>
+        </div>
+
+        <!-- حالة الدفعة المتعددة -->
+        <div id="batchOrderNotice" class="hidden bg-indigo-50 border border-indigo-200 p-3 rounded-2xl text-indigo-900">
+          <div class="font-extrabold flex items-center gap-1.5 mb-1">
+            <i class="fa-solid fa-layer-group"></i>
+            <span id="batchCountTitle">وضع إدخال دفعة صور (0 أوردرات)</span>
+          </div>
+          <p class="text-[11px] leading-relaxed">
+            سيقوم النظام بإنشاء أوردر مستقل لكل صورة مرفقة تحت نفس الشركة المختارة، ومحاولة قراءة البيانات الأساسية تلقائياً مع تجاهل محتويات الطرد، ووضعها في قائمة <strong>«قيد المراجعة»</strong> باللون الأحمر لاعتمادها.
+          </p>
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex gap-2">
+        <button onclick="saveNewOrders()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-2xl shadow text-sm flex items-center justify-center gap-2">
+          <i class="fa-solid fa-check-circle"></i>
+          <span>حفظ وإرسال للمراجعة</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. البطاقة التفصيلية الكاملة للأوردر -->
+  <div id="orderCardModal" class="fixed inset-0 z-40 hidden bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-2">
+    <div id="orderCardContent" class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden max-h-[94vh] flex flex-col">
+      <!-- يتم ملؤه ديناميكياً -->
+    </div>
+  </div>
+
+  <!-- 3. نافذة تأكيد التسليم الكلي (تملأ الشاشة وتبهت الخلفية) -->
+  <div id="deliveryConfirmModal" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl space-y-4 border-2 border-emerald-500">
+      <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center text-3xl">
+        <i class="fa-solid fa-hand-holding-dollar"></i>
+      </div>
+      <div>
+        <span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">تأكيد التحصيل والتسليم الكلي</span>
+        <h3 id="delivConfirmName" class="text-lg font-extrabold text-slate-900 mt-2">اسم العميل</h3>
+        <p class="text-xs text-slate-500 mt-1">هل استلمت المبلغ بالكامل من العميل؟</p>
+      </div>
+      <div class="bg-slate-900 text-white py-4 px-3 rounded-2xl">
+        <div class="text-xs text-slate-400">المبلغ المطلوب تحصيله</div>
+        <div id="delivConfirmAmount" class="text-3xl font-extrabold text-emerald-400 mt-0.5">0 ج.م</div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-2">
+        <button onclick="closeModal('deliveryConfirmModal')" class="py-3 rounded-2xl bg-slate-200 text-slate-800 font-extrabold text-sm">
+          تراجع
+        </button>
+        <button id="confirmFullDeliveryBtn" class="py-3 rounded-2xl bg-emerald-600 text-white font-extrabold text-sm shadow-lg">
+          نعم، استلمت المبلغ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. نافذة التسليم الجزئي -->
+  <div id="partialDeliveryModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3 border-2 border-amber-500">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-extrabold text-base text-amber-800 flex items-center gap-2">
+          <i class="fa-solid fa-boxes-packing"></i>
+          <span>تسجيل تسليم جزئي</span>
+        </h3>
+        <button onclick="closeModal('partialDeliveryModal')" class="text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <p id="partialOrderTitle" class="text-xs font-bold text-slate-600"></p>
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">المبلغ المُحصّل فعلياً للقطع المستلمة (ج.م):</label>
+          <input type="number" id="partialCollectedInput" class="w-full p-2.5 rounded-xl border border-amber-300 font-extrabold text-base text-emerald-700" />
+        </div>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">عدد القطع المرتجعة جزئياً (التي ستعود للشركة):</label>
+          <input type="number" id="partialReturnedPiecesInput" value="1" min="1" class="w-full p-2.5 rounded-xl border border-amber-300 font-extrabold text-base text-rose-700" />
+        </div>
+        <div>
+          <label class="block font-extrabold text-slate-700 mb-1">ملاحظة التسليم الجزئي:</label>
+          <input type="text" id="partialNoteInput" placeholder="مثال: استلم 3 قطع ورجع 2" class="w-full p-2 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-2">
+        <button onclick="closeModal('partialDeliveryModal')" class="py-2.5 rounded-xl bg-slate-200 font-bold text-xs">إلغاء</button>
+        <button id="savePartialDeliveryBtn" class="py-2.5 rounded-xl bg-amber-600 text-white font-extrabold text-xs shadow">اعتماد التسليم الجزئي</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. نافذة التعديل السريع للعنوان (بالضغط المطول في الجدول) -->
+  <div id="quickAddressModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-4 shadow-2xl space-y-3">
+      <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+        <i class="fa-solid fa-map-location-dot text-emerald-600"></i>
+        <span>إضافة / تحديث ميداني للعنوان</span>
+      </h3>
+      <div id="quickAddrOriginal" class="text-xs bg-slate-100 p-2.5 rounded-xl text-slate-800 font-bold"></div>
+      <div>
+        <label class="block text-xs font-bold text-emerald-700 mb-1">إضافة عنوان / علامة جديدة (ستظهر باللون الأخضر):</label>
+        <input type="text" id="quickAddrNewInput" placeholder="اكتب الإضافة الميدانية للعنوان..." class="w-full p-2.5 rounded-xl border border-emerald-400 text-xs font-bold text-emerald-800" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeModal('quickAddressModal')" class="py-2.5 rounded-xl bg-slate-200 font-bold text-xs">إلغاء</button>
+        <button id="saveQuickAddrBtn" class="py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">حفظ الإضافة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. نافذة تقرير الشركة وتصدير PDF -->
+  <div id="companyReportModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 flex items-center justify-center p-2">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden max-h-[94vh] flex flex-col">
+      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between no-print">
+        <h3 class="font-extrabold text-sm flex items-center gap-2">
+          <i class="fa-solid fa-file-pdf text-rose-400"></i>
+          <span>كشف حساب وتقرير الشركة</span>
+        </h3>
+        <div class="flex items-center gap-2">
+          <button onclick="window.print()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow">
+            <i class="fa-solid fa-file-arrow-down"></i>
+            <span>تصدير / حفظ PDF</span>
+          </button>
+          <button onclick="closeModal('companyReportModal')" class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+      <div id="pdf-print-area" class="p-4 overflow-y-auto text-xs space-y-3 bg-white">
+        <!-- محتوى التقرير القابل للطباعة PDF -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. نافذة تكبير صورة الطرد -->
+  <div id="imageZoomModal" onclick="closeModal('imageZoomModal')" class="fixed inset-0 z-50 hidden bg-black/90 flex flex-col items-center justify-center p-4">
+    <img id="zoomedImgTag" src="" alt="صورة الطرد" class="max-w-full max-h-[80vh] rounded-2xl shadow-2xl border border-slate-700" />
+    <p class="text-white text-xs font-bold mt-3 bg-slate-800 px-4 py-1.5 rounded-full">اضغط في أي مكان للإغلاق</p>
+  </div>
+
+  <script>
+    // ==================== إدارة الحالة والبيانات ====================
+    const STORAGE_KEY = 'field_parcel_manager_v1';
+
+    // توليد صورة SVG توضيحية للبيانات الافتراضية
+    function createPlaceholderParcelSVG(title, subtitle, bgColor = '#1e293b') {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">
+        <rect width="320" height="220" rx="16" fill="${bgColor}"/>
+        <rect x="14" y="14" width="292" height="192" rx="12" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,4"/>
+        <text x="160" y="95" fill="#ffffff" font-family="Arial, sans-serif" font-size="20" font-weight="bold" text-anchor="middle">${title}</text>
+        <text x="160" y="130" fill="#34d399" font-family="Arial, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">${subtitle}</text>
+        <text x="160" y="175" fill="#94a3b8" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">بوليصة شحن معتمدة</text>
+      </svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
+    const defaultState = {
+      currentTab: 'review',
+      currentCity: 'مدينة إدكو',
+      sortBy: 'company', // 'company' | 'oldest' | 'status'
+      filterStatus: 'all',
+      selectedBasket: 'all',
+      baskets: ['بلا سلة', 'سلة 1 - وسط البلد', 'سلة 2 - البحر والمحطة', 'سلة 3 - مؤجلات ومرتجع'],
+      companies: [
+        { id: 'c1', name: 'شركة النور للتجارة', phone: '01011223344', commission: 30 },
+        { id: 'c2', name: 'مؤسسة الفجر ستور', phone: '01122334455', commission: 35 },
+        { id: 'c3', name: 'براند أونلاين إكسبرس', phone: '01233445566', commission: 25 }
+      ],
+      orders: [
+        {
+          id: 'ORD-101',
+          companyId: 'c1',
+          reviewed: false,
+          basket: 'بلا سلة',
+          status: 'pending', // pending | delivered | partial | postponed | cancelled
+          customerName: 'أحمد عبد الرحمن',
+          phones: [{ number: '01098765432', isAdded: false }],
+          senderPhone: '01011223344',
+          addressLines: [{ text: 'إدكو - شارع بورسعيد بجوار مسجد الهداية', isAdded: false }],
+          price: 450,
+          collectedAmount: 0,
+          returnedPieces: 0,
+          note: '',
+          image: createPlaceholderParcelSVG('أحمد عبد الرحمن', '450 ج.م - شركة النور', '#0f172a'),
+          callCount: 0,
+          waCount: 0,
+          handledToday: false,
+          createdAt: Date.now() - 3600000 * 5
+        },
+        {
+          id: 'ORD-102',
+          companyId: 'c2',
+          reviewed: false,
+          basket: 'بلا سلة',
+          status: 'pending',
+          customerName: 'سارة محمود علي',
+          phones: [{ number: '01144556677', isAdded: false }],
+          senderPhone: '01155009988',
+          addressLines: [{ text: 'إدكو - حي التمليك عمارة 4 شقة 2', isAdded: false }],
+          price: 620,
+          collectedAmount: 0,
+          returnedPieces: 0,
+          note: '',
+          image: createPlaceholderParcelSVG('سارة محمود علي', '620 ج.م - الفجر ستور', '#1e1b4b'),
+          callCount: 0,
+          waCount: 0,
+          handledToday: false,
+          createdAt: Date.now() - 3600000 * 4
+        },
+        {
+          id: 'ORD-103',
+          companyId: 'c1',
+          reviewed: true,
+          basket: 'سلة 1 - وسط البلد',
+          status: 'pending',
+          customerName: 'محمد إبراهيم حسن',
+          phones: [
+            { number: '01022334455', isAdded: false },
+            { number: '01555667788', isAdded: true }
+          ],
+          senderPhone: '01011223344',
+          addressLines: [
+            { text: 'إدكو - شارع السوق العمومي', isAdded: false },
+            { text: 'بجوار صيدلية الشفاء الدور الثاني', isAdded: true }
+          ],
+          price: 380,
+          collectedAmount: 0,
+          returnedPieces: 0,
+          note: '',
+          image: createPlaceholderParcelSVG('محمد إبراهيم حسن', '380 ج.م - سلة 1', '#064e3b'),
+          callCount: 2,
+          waCount: 1,
+          handledToday: true,
+          createdAt: Date.now() - 3600000 * 3
+        },
+        {
+          id: 'ORD-104',
+          companyId: 'c2',
+          reviewed: true,
+          basket: 'سلة 2 - البحر والمحطة',
+          status: 'delivered',
+          customerName: 'كريم عادل مصطفى',
+          phones: [{ number: '01277889900', isAdded: false }],
+          senderPhone: '01122334455',
+          addressLines: [{ text: 'إدكو - طريق البحر أمام المحطة', isAdded: false }],
+          price: 500,
+          collectedAmount: 500,
+          returnedPieces: 0,
+          note: 'تم التسليم نقداً',
+          image: createPlaceholderParcelSVG('كريم عادل مصطفى', '500 ج.م - تم التسليم', '#14532d'),
+          callCount: 1,
+          waCount: 1,
+          handledToday: true,
+          createdAt: Date.now() - 3600000 * 2
+        },
+        {
+          id: 'ORD-105',
+          companyId: 'c3',
+          reviewed: true,
+          basket: 'سلة 1 - وسط البلد',
+          status: 'partial',
+          customerName: 'هدى سامي فؤاد',
+          phones: [{ number: '01066778899', isAdded: false }],
+          senderPhone: '01233445566',
+          addressLines: [{ text: 'إدكو - تقسيم المعلمين شارع 10', isAdded: false }],
+          price: 750,
+          collectedAmount: 450,
+          returnedPieces: 2,
+          note: 'استلم 3 قطع ودفع 450 ج ورجع قطعتين',
+          image: createPlaceholderParcelSVG('هدى سامي فؤاد', 'جزئي 450 ج / مرتجع 2', '#78350f'),
+          callCount: 1,
+          waCount: 1,
+          handledToday: true,
+          createdAt: Date.now() - 3600000 * 1
+        }
+      ]
+    };
+
+    let state = loadState();
+    let tempUploadedImages = [];
+    let longPressTimer = null;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.error(e);
+      }
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('تنبيه: مساحة التخزين ممتلئة، حاول تقليل حجم الصور', 'error');
+      }
+      updateBadges();
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toastBox');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastMsg');
+      text.textContent = msg;
+      icon.className = type === 'error'
+        ? 'fa-solid fa-circle-exclamation text-rose-400'
+        : 'fa-solid fa-circle-check text-emerald-400';
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimeout);
+      window._toastTimeout = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function updateCurrentCity(val) {
+      state.currentCity = val.trim() || 'مدينة إدكو';
+      saveState();
+      showToast('تم تحديث موقع خط السير: ' + state.currentCity);
+    }
+
+    function getCompany(companyId) {
+      return state.companies.find(c => c.id === companyId) || { id: 'unknown', name: 'شركة غير محددة', phone: '', commission: 30 };
+    }
+
+    function updateBadges() {
+      const pendingReviewCount = state.orders.filter(o => !o.reviewed).length;
+      const badge = document.getElementById('badge-review');
+      if (pendingReviewCount > 0) {
+        badge.textContent = pendingReviewCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      ['review', 'work', 'baskets', 'journal', 'companies'].forEach(t => {
+        const btn = document.getElementById('nav-' + t);
+        if (!btn) return;
+        if (state.currentTab === t) {
+          btn.classList.add('text-emerald-600');
+          btn.classList.remove('text-slate-500');
+        } else {
+          btn.classList.remove('text-emerald-600');
+          btn.classList.add('text-slate-500');
+        }
+      });
+    }
+
+    function switchTab(tab) {
+      state.currentTab = tab;
+      saveState();
+      renderApp();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function zoomImage(src) {
+      document.getElementById('zoomedImgTag').src = src;
+      document.getElementById('imageZoomModal').classList.remove('hidden');
+    }
+
+    // ==================== 1. إدخال الأوردرات والصور ====================
+    function openAddOrderModal(preselectedCompanyId = null) {
+      if (state.companies.length === 0) {
+        showToast('أضف شركة/مورد أولاً من تبويب الشركات', 'error');
+        switchTab('companies');
+        return;
+      }
+      const select = document.getElementById('newOrderCompanySelect');
+      select.innerHTML = state.companies.map(c =>
+        `<option value="${c.id}" ${preselectedCompanyId === c.id ? 'selected' : ''}>${c.name} (عمولة: ${c.commission} ج)</option>`
+      ).join('');
+
+      tempUploadedImages = [];
+      document.getElementById('galleryInput').value = '';
+      document.getElementById('cameraInput').value = '';
+      document.getElementById('quickNoteImageText').value = '';
+      document.getElementById('newOrderName').value = '';
+      document.getElementById('newOrderPrice').value = '';
+      document.getElementById('newOrderPhone').value = '';
+      document.getElementById('newOrderAddress').value = '';
+      onNewOrderCompanyChange();
+      updateUploadedImagesUI();
+      document.getElementById('addOrderModal').classList.remove('hidden');
+    }
+
+    function onNewOrderCompanyChange() {
+      const compId = document.getElementById('newOrderCompanySelect').value;
+      const comp = getCompany(compId);
+      document.getElementById('newOrderSenderPhone').value = comp.phone || '';
+    }
+
+    // ضغط الصورة لتناسب LocalStorage بسرعة وكفاءة على الموبايل
+    function compressImageFile(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxW = 600;
+            const scale = Math.min(1, maxW / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.65));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleImageUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      showToast('جاري تجهيز الصور وقراءة البيانات...');
+      for (const file of files) {
+        const dataUrl = await compressImageFile(file);
+        tempUploadedImages.push({
+          src: dataUrl,
+          fileName: file.name
+        });
+      }
+      updateUploadedImagesUI();
+      if (tempUploadedImages.length === 1) {
+        simulateSmartAIExtract(true);
+      }
+    }
+
+    function generateTextImage() {
+      const txt = document.getElementById('quickNoteImageText').value.trim() || 'طرد بدون صورة بوليصة';
+      const comp = getCompany(document.getElementById('newOrderCompanySelect').value);
+      const imgUrl = createPlaceholderParcelSVG(txt, comp.name, '#334155');
+      tempUploadedImages.push({ src: imgUrl, fileName: txt });
+      document.getElementById('quickNoteImageText').value = '';
+      updateUploadedImagesUI();
+      showToast('تم توليد صورة نصية للطرد');
+    }
+
+    function clearUploadedImages() {
+      tempUploadedImages = [];
+      updateUploadedImagesUI();
+    }
+
+    function updateUploadedImagesUI() {
+      const previewBox = document.getElementById('uploadedImagesPreview');
+      const thumbs = document.getElementById('previewThumbnails');
+      const countLabel = document.getElementById('uploadedCountLabel');
+      const singleFields = document.getElementById('singleOrderFields');
+      const batchNotice = document.getElementById('batchOrderNotice');
+
+      if (tempUploadedImages.length === 0) {
+        previewBox.classList.add('hidden');
+        singleFields.classList.remove('hidden');
+        batchNotice.classList.add('hidden');
+        return;
+      }
+
+      previewBox.classList.remove('hidden');
+      countLabel.textContent = `تم إرفاق ${tempUploadedImages.length} صورة`;
+      thumbs.innerHTML = tempUploadedImages.map((img, idx) => `
+        <div class="relative shrink-0 w-16 h-16 rounded-xl overflow-hidden border border-slate-300">
+          <img src="${img.src}" class="w-full h-full object-cover" />
+          <span class="absolute bottom-0 right-0 bg-slate-900/80 text-white text-[10px] px-1.5 font-bold">${idx + 1}</span>
+        </div>
+      `).join('');
+
+      if (tempUploadedImages.length > 1) {
+        singleFields.classList.add('hidden');
+        batchNotice.classList.remove('hidden');
+        document.getElementById('batchCountTitle').textContent = `وضع إدخال دفعة صور (${tempUploadedImages.length} أوردرات جديدة)`;
+      } else {
+        singleFields.classList.remove('hidden');
+        batchNotice.classList.add('hidden');
+      }
+    }
+
+    // محاكاة القراءة الذكية للبيانات الأساسية وتجاهل محتويات الطرد
+    function simulateSmartAIExtract(silent = false) {
+      if (tempUploadedImages.length === 0) {
+        showToast('أرفق صورة أولاً ليقرأها الذكاء الصناعي', 'error');
+        return;
+      }
+      const sampleNames = ['طارق فوزي', 'نورهان أحمد', 'عمر الشناوي', 'دينا عبد الله', 'مصطفى كمال'];
+      const sampleAddrs = ['إدكو - شارع التحرير بجوار البنك', 'إدكو - منشية النصر شارع 5', 'إدكو - كورنيش البحر'];
+      const randName = sampleNames[Math.floor(Math.random() * sampleNames.length)];
+      const randAddr = sampleAddrs[Math.floor(Math.random() * sampleAddrs.length)];
+      const randPrice = (Math.floor(Math.random() * 8) + 2) * 50;
+      const randPhone = '010' + Math.floor(10000000 + Math.random() * 90000000);
+
+      if (!document.getElementById('newOrderName').value) document.getElementById('newOrderName').value = randName;
+      if (!document.getElementById('newOrderPrice').value) document.getElementById('newOrderPrice').value = randPrice;
+      if (!document.getElementById('newOrderPhone').value) document.getElementById('newOrderPhone').value = randPhone;
+      if (!document.getElementById('newOrderAddress').value) document.getElementById('newOrderAddress').value = randAddr;
+
+      if (!silent) showToast('تم استخراج البيانات الأساسية وتجاهل تفاصيل المحتوى');
+    }
+
+    function saveNewOrders() {
+      if (tempUploadedImages.length === 0) {
+        showToast('إجباري: يجب إرفاق صورة أو توليد صورة نصية للطرد!', 'error');
+        return;
+      }
+      const companyId = document.getElementById('newOrderCompanySelect').value;
+      const comp = getCompany(companyId);
+
+      if (tempUploadedImages.length === 1) {
+        const name = document.getElementById('newOrderName').value.trim() || 'عميل جديد (يحتاج مراجعة الاسم)';
+        const price = Number(document.getElementById('newOrderPrice').value) || 0;
+        const phone = document.getElementById('newOrderPhone').value.trim() || '';
+        const senderPhone = document.getElementById('newOrderSenderPhone').value.trim() || comp.phone || '';
+        const address = document.getElementById('newOrderAddress').value.trim() || 'عنوان غير مكتمل - يحتاج مراجعة';
+
+        state.orders.push({
+          id: 'ORD-' + Math.floor(100 + Math.random() * 900),
+          companyId,
+          reviewed: false,
+          basket: 'بلا سلة',
+          status: 'pending',
+          customerName: name,
+          phones: phone ? [{ number: phone, isAdded: false }] : [],
+          senderPhone,
+          addressLines: [{ text: address, isAdded: false }],
+          price,
+          collectedAmount: 0,
+          returnedPieces: 0,
+          note: '',
+          image: tempUploadedImages[0].src,
+          callCount: 0,
+          waCount: 0,
+          handledToday: false,
+          createdAt: Date.now()
+        });
+        showToast('تم حفظ الأوردر في قائمة "قيد المراجعة"');
+      } else {
+        // إدخال دفعة صور كاملة
+        tempUploadedImages.forEach((imgObj, idx) => {
+          const cleanLabel = imgObj.fileName ? imgObj.fileName.replace(/\.[^/.]+$/, '').slice(0, 22) : '';
+          state.orders.push({
+            id: 'ORD-' + (Math.floor(100 + Math.random() * 899)) + '-' + (idx + 1),
+            companyId,
+            reviewed: false,
+            basket: 'بلا سلة',
+            status: 'pending',
+            customerName: cleanLabel || `طرد دفعة #${idx + 1}`,
+            phones: [],
+            senderPhone: comp.phone || '',
+            addressLines: [{ text: 'مستخرج من الصورة — راجع العنوان والقيمة', isAdded: false }],
+            price: 0,
+            collectedAmount: 0,
+            returnedPieces: 0,
+            note: '',
+            image: imgObj.src,
+            callCount: 0,
+            waCount: 0,
+            handledToday: false,
+            createdAt: Date.now() + idx
+          });
+        });
+        showToast(`تم إنشاء ${tempUploadedImages.length} أوردرات في "قيد المراجعة"`);
+      }
+
+      saveState();
+      closeModal('addOrderModal');
+      switchTab('review');
+    }
+
+    // ==================== 2. البطاقة التفصيلية والتواصل ====================
+    function openOrderCard(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      const comp = getCompany(order.companyId);
+      const isReviewMode = !order.reviewed;
+
+      const statusLabels = {
+        pending: { text: 'قيد العمل / الانتظار', cls: 'bg-blue-100 text-blue-800' },
+        delivered: { text: 'تم التسليم كلياً', cls: 'bg-emerald-100 text-emerald-800' },
+        partial: { text: `تسليم جزئي (مرتجع ${order.returnedPieces} قطعة)`, cls: 'bg-amber-100 text-amber-800' },
+        postponed: { text: 'مؤجل للشغل القادم', cls: 'bg-purple-100 text-purple-800' },
+        cancelled: { text: 'ملغي / مرتجع للشركة', cls: 'bg-rose-100 text-rose-800' }
+      };
+
+      const st = statusLabels[order.status] || statusLabels.pending;
+
+      const html = `
+        <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-sm">${order.id}</span>
+            ${isReviewMode
+              ? '<span class="bg-rose-600 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full animate-pulse">قيد المراجعة</span>'
+              : `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${st.cls}">${st.text}</span>`
+            }
+          </div>
+          <button onclick="closeModal('orderCardModal')" class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-300">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="p-4 overflow-y-auto space-y-3 text-xs">
+          <!-- رأس البطاقة: الصورة + الشركة + القيمة -->
+          <div class="flex gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+            <div onclick="zoomImage('${order.image}')" class="relative w-24 h-24 rounded-xl overflow-hidden border border-slate-300 shrink-0 cursor-pointer">
+              <img src="${order.image}" class="w-full h-full object-cover" />
+              <span class="absolute bottom-1 right-1 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">
+                <i class="fa-solid fa-magnifying-glass-plus"></i>
+              </span>
+            </div>
+            <div class="flex-1 space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-500">المورد: <span class="text-slate-900 font-extrabold">${comp.name}</span></div>
+              ${isReviewMode ? `
+                <div>
+                  <label class="text-[10px] text-slate-500 font-bold">اسم العميل (قابل للتعديل):</label>
+                  <input type="text" id="editName_${order.id}" value="${order.customerName}" class="w-full p-1.5 rounded-lg border border-slate-300 font-extrabold text-slate-900" />
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-500 font-bold">قيمة الأوردر (ج.م):</label>
+                  <input type="number" id="editPrice_${order.id}" value="${order.price}" class="w-full p-1.5 rounded-lg border border-slate-300 font-extrabold text-emerald-700" />
+                </div>
+              ` : `
+                <div class="text-base font-extrabold text-slate-900">${order.customerName}</div>
+                <div class="text-lg font-extrabold text-emerald-700">${order.price} ج.م
+                  ${order.status === 'partial' ? `<span class="text-xs text-amber-700">(محصّل: ${order.collectedAmount} ج)</span>` : ''}
+                </div>
+                <div class="flex items-center gap-3 text-[11px] text-slate-600 font-bold">
+                  <span><i class="fa-solid fa-phone text-blue-600"></i> اتصالات: ${order.callCount}</span>
+                  <span><i class="fa-brands fa-whatsapp text-emerald-600"></i> واتساب: ${order.waCount}</span>
+                </div>
+              `}
+            </div>
+          </div>
+
+          <!-- اختيار السلة -->
+          <div class="flex items-center justify-between bg-slate-100 px-3 py-2 rounded-xl">
+            <span class="font-extrabold text-slate-700"><i class="fa-solid fa-basket-shopping text-amber-600 ml-1"></i> السلة / الباسكت:</span>
+            <select onchange="changeOrderBasket('${order.id}', this.value)" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 font-bold text-slate-800">
+              ${state.baskets.map(b => `<option value="${b}" ${order.basket === b ? 'selected' : ''}>${b}</option>`).join('')}
+            </select>
+          </div>
+
+          <!-- أرقام العميل (الأساسي بالأسود والإضافات الميدانية بالأخضر) -->
+          <div class="bg-white border border-slate-200 p-3 rounded-2xl space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-slate-800">أرقام تليفون العميل:</span>
+              <span class="text-[10px] text-emerald-700 font-bold">الإضافات الميدانية بالأخضر</span>
+            </div>
+            <div class="space-y-1.5">
+              ${order.phones.length === 0 ? '<p class="text-rose-600 font-bold">لا يوجد رقم مسجل بعد</p>' : ''}
+              ${order.phones.map((p, idx) => `
+                <div class="flex items-center justify-between p-2 rounded-xl ${p.isAdded ? 'bg-emerald-50 border border-emerald-200' : 'bg-slate-50 border border-slate-200'}">
+                  <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-sm ${p.isAdded ? 'text-emerald-700' : 'text-slate-900'}" dir="ltr">${p.number}</span>
+                    ${p.isAdded ? '<span class="text-[10px] bg-emerald-600 text-white px-1.5 rounded">إضافي</span>' : '<span class="text-[10px] bg-slate-300 text-slate-800 px-1.5 rounded">أصل</span>'}
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="copyPhone('${p.number}')" class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center" title="نسخ">
+                      <i class="fa-regular fa-copy"></i>
+                    </button>
+                    <button onclick="triggerCall('${order.id}', '${p.number}')" class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow" title="اتصال">
+                      <i class="fa-solid fa-phone"></i>
+                    </button>
+                    <button onclick="triggerWhatsApp('${order.id}', '${p.number}', false)" class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow" title="واتساب">
+                      <i class="fa-brands fa-whatsapp text-base"></i>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <!-- إضافة رقم جديد -->
+            <div class="flex gap-1.5 pt-1">
+              <input type="tel" id="addPhoneInput_${order.id}" placeholder="${isReviewMode ? 'أضف رقم أساسي...' : 'أضف رقم بديل باللون الأخضر...'}" class="flex-1 p-2 rounded-xl border border-slate-300 font-bold" />
+              <button onclick="addPhoneToOrder('${order.id}')" class="bg-slate-800 text-white font-bold px-3 rounded-xl">إضافة رقم</button>
+            </div>
+          </div>
+
+          <!-- العنوان التفصيلي (الأصل بالأسود والإضافات بالأخضر) -->
+          <div class="bg-white border border-slate-200 p-3 rounded-2xl space-y-2">
+            <span class="font-extrabold text-slate-800 block">العنوان:</span>
+            <div class="space-y-1">
+              ${order.addressLines.map((line, i) => `
+                <div class="p-2 rounded-xl font-bold ${line.isAdded ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-50 text-slate-900 border border-slate-200'}">
+                  ${isReviewMode && i === 0
+                    ? `<input type="text" id="editBaseAddr_${order.id}" value="${line.text}" class="w-full bg-white p-1.5 rounded border border-slate-300 font-bold text-slate-900" />`
+                    : `<span>${line.text}</span>`
+                  }
+                </div>
+              `).join('')}
+            </div>
+            ${!isReviewMode ? `
+              <div class="flex gap-1.5 pt-1">
+                <input type="text" id="addAddrInput_${order.id}" placeholder="إضافة توضيح للعنوان (سيظهر بالأخضر)..." class="flex-1 p-2 rounded-xl border border-emerald-300 font-bold text-emerald-800" />
+                <button onclick="addAddressLineToOrder('${order.id}')" class="bg-emerald-600 text-white font-bold px-3 rounded-xl">إضافة</button>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- خانة رقم الراسل (مع اتصال سريع وواتساب بالرسالة الجاهزة والصورة) -->
+          <div class="bg-amber-50 border border-amber-200 p-3 rounded-2xl space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-amber-950"><i class="fa-solid fa-user-tie ml-1"></i> رقم الراسل (أو الشركة):</span>
+              <span class="text-[10px] text-amber-800 font-bold">مرجع المتابعة</span>
+            </div>
+            ${isReviewMode ? `
+              <input type="tel" id="editSenderPhone_${order.id}" value="${order.senderPhone || comp.phone}" class="w-full p-2 rounded-xl border border-amber-300 bg-white font-extrabold" />
+            ` : `
+              <div class="flex items-center justify-between bg-white p-2 rounded-xl border border-amber-300">
+                <span class="font-extrabold text-sm text-slate-900" dir="ltr">${order.senderPhone || comp.phone || 'غير مسجل'}</span>
+                ${(order.senderPhone || comp.phone) ? `
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="triggerCall('${order.id}', '${order.senderPhone || comp.phone}', true)" class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow" title="اتصال بالراسل">
+                      <i class="fa-solid fa-phone"></i>
+                    </button>
+                    <button onclick="triggerWhatsApp('${order.id}', '${order.senderPhone || comp.phone}', true)" class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow" title="واتساب للراسل مع الصورة">
+                      <i class="fa-brands fa-whatsapp text-base"></i>
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            `}
+          </div>
+
+          <!-- أزرار الإجراءات النهائية -->
+          ${isReviewMode ? `
+            <div class="pt-1">
+              <button onclick="approveOrderReview('${order.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-2xl shadow-lg text-sm flex items-center justify-center gap-2">
+                <i class="fa-solid fa-check-double"></i>
+                <span>تمت المراجعة — اعتماد ونقل لحيز الشغل</span>
+              </button>
+            </div>
+          ` : `
+            <div class="space-y-2 pt-1">
+              <div class="text-xs font-extrabold text-slate-700">تحديث حالة التنفيذ في الشارع:</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="openDeliveryConfirm('${order.id}')" class="bg-emerald-600 text-white font-extrabold py-3 rounded-2xl shadow flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span>تم التسليم كلياً</span>
+                </button>
+                <button onclick="openPartialDelivery('${order.id}')" class="bg-amber-500 text-slate-950 font-extrabold py-3 rounded-2xl shadow flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-boxes-packing"></i>
+                  <span>تسليم جزئي</span>
+                </button>
+                <button onclick="setOrderStatus('${order.id}', 'postponed')" class="bg-purple-600 text-white font-extrabold py-2.5 rounded-2xl flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-clock-rotate-left"></i>
+                  <span>تأجيل للغد</span>
+                </button>
+                <button onclick="setOrderStatus('${order.id}', 'cancelled')" class="bg-rose-600 text-white font-extrabold py-2.5 rounded-2xl flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-ban"></i>
+                  <span>إلغاء / مرتجع</span>
+                </button>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+
+      document.getElementById('orderCardContent').innerHTML = html;
+      document.getElementById('orderCardModal').classList.remove('hidden');
+    }
+
+    function approveOrderReview(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      const comp = getCompany(order.companyId);
+
+      const nameEl = document.getElementById(`editName_${orderId}`);
+      const priceEl = document.getElementById(`editPrice_${orderId}`);
+      const addrEl = document.getElementById(`editBaseAddr_${orderId}`);
+      const senderEl = document.getElementById(`editSenderPhone_${orderId}`);
+
+      if (nameEl) order.customerName = nameEl.value.trim() || order.customerName;
+      if (priceEl) order.price = Number(priceEl.value) || 0;
+      if (addrEl && order.addressLines[0]) order.addressLines[0].text = addrEl.value.trim() || order.addressLines[0].text;
+      if (senderEl) order.senderPhone = senderEl.value.trim() || comp.phone || '';
+
+      order.reviewed = true;
+      order.basket = order.basket || 'بلا سلة';
+      saveState();
+      closeModal('orderCardModal');
+      showToast('تمت المراجعة ونُقل الأوردر إلى حيز الشغل');
+      renderApp();
+    }
+
+    function addPhoneToOrder(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      const input = document.getElementById(`addPhoneInput_${orderId}`);
+      const num = input.value.trim();
+      if (!order || !num) return;
+      order.phones.push({ number: num, isAdded: order.reviewed });
+      saveState();
+      openOrderCard(orderId);
+      renderApp();
+      showToast(order.reviewed ? 'تمت إضافة الرقم الميداني باللون الأخضر' : 'تمت إضافة الرقم');
+    }
+
+    function addAddressLineToOrder(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      const input = document.getElementById(`addAddrInput_${orderId}`);
+      const txt = input.value.trim();
+      if (!order || !txt) return;
+      order.addressLines.push({ text: txt, isAdded: true });
+      saveState();
+      openOrderCard(orderId);
+      renderApp();
+      showToast('تمت إضافة العنوان الميداني باللون الأخضر');
+    }
+
+    function changeOrderBasket(orderId, basketName) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.basket = basketName;
+      saveState();
+      renderApp();
+      showToast(`تم النقل إلى: ${basketName}`);
+    }
+
+    function copyPhone(phone) {
+      if (!phone) return;
+      const tempInput = document.createElement('input');
+      tempInput.value = phone;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast(`تم نسخ الرقم: ${phone}`);
+    }
+
+    function formatEgyptWhatsApp(phone) {
+      let clean = phone.replace(/\D/g, '');
+      if (clean.startsWith('01') && clean.length === 11) {
+        clean = '2' + clean;
+      }
+      return clean;
+    }
+
+    function triggerCall(orderId, phone, isSender = false) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (order && !isSender) {
+        order.callCount = (order.callCount || 0) + 1;
+        order.handledToday = true;
+        saveState();
+        renderApp();
+      }
+      window.location.href = `tel:${phone}`;
+    }
+
+    function triggerWhatsApp(orderId, phone, isSender = false) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      if (!isSender) {
+        order.waCount = (order.waCount || 0) + 1;
+        order.handledToday = true;
+        saveState();
+        renderApp();
+      }
+      const waPhone = formatEgyptWhatsApp(phone);
+      const msg = `السلام عليكم ورحمة الله وبركاته، مع حضرتك شركة الشحن، في أوردر باسم ${order.customerName}، بقيمة ${order.price} جنيه، وأنا حالياً في ${state.currentCity} في خط السير ومستعد أسلّم حضرتك الأوردر.`;
+      const url = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+    }
+
+    // ==================== 3. حالات التسليم والإلغاء والتأجيل ====================
+    function openDeliveryConfirm(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      document.getElementById('delivConfirmName').textContent = order.customerName;
+      document.getElementById('delivConfirmAmount').textContent = `${order.price} ج.م`;
+      document.getElementById('confirmFullDeliveryBtn').onclick = () => {
+        order.status = 'delivered';
+        order.collectedAmount = order.price;
+        order.returnedPieces = 0;
+        order.handledToday = true;
+        saveState();
+        closeModal('deliveryConfirmModal');
+        closeModal('orderCardModal');
+        renderApp();
+        showToast(`تم تأكيد التسليم وتحصيل ${order.price} ج.م`);
+      };
+      document.getElementById('deliveryConfirmModal').classList.remove('hidden');
+    }
+
+    function openPartialDelivery(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      document.getElementById('partialOrderTitle').textContent = `العميل: ${order.customerName} — إجمالي الأوردر الأصلي: ${order.price} ج.م`;
+      document.getElementById('partialCollectedInput').value = Math.round(order.price / 2);
+      document.getElementById('partialReturnedPiecesInput').value = 1;
+      document.getElementById('partialNoteInput').value = '';
+
+      document.getElementById('savePartialDeliveryBtn').onclick = () => {
+        const collected = Number(document.getElementById('partialCollectedInput').value) || 0;
+        const retPieces = Number(document.getElementById('partialReturnedPiecesInput').value) || 1;
+        const note = document.getElementById('partialNoteInput').value.trim();
+
+        order.status = 'partial';
+        order.collectedAmount = collected;
+        order.returnedPieces = retPieces;
+        order.note = note || `تسليم جزئي: محصّل ${collected} ج ومرتجع ${retPieces} قطعة`;
+        order.handledToday = true;
+        saveState();
+        closeModal('partialDeliveryModal');
+        closeModal('orderCardModal');
+        renderApp();
+        showToast(`تم تسجيل التسليم الجزئي (${collected} ج.م)`);
+      };
+      document.getElementById('partialDeliveryModal').classList.remove('hidden');
+    }
+
+    function setOrderStatus(orderId, newStatus) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.status = newStatus;
+      order.collectedAmount = 0;
+      order.handledToday = true;
+      saveState();
+      closeModal('orderCardModal');
+      renderApp();
+      const msgMap = {
+        postponed: 'تم تأجيل الطرد للشغل القادم (باقي في حيازتك)',
+        cancelled: 'تم تسجيل إلغاء الطرد (مرتجع للشركة)'
+      };
+      showToast(msgMap[newStatus] || 'تم تحديث الحالة');
+    }
+
+    // ==================== 4. التفاعل بالضغط المطول في الجدول ====================
+    function startLongPress(callback) {
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        callback();
+      }, 550);
+    }
+
+    function cancelLongPress() {
+      clearTimeout(longPressTimer);
+    }
+
+    function openQuickAddressEdit(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      document.getElementById('quickAddrOriginal').textContent = order.addressLines.map(l => l.text).join(' | ');
+      document.getElementById('quickAddrNewInput').value = '';
+      document.getElementById('saveQuickAddrBtn').onclick = () => {
+        const val = document.getElementById('quickAddrNewInput').value.trim();
+        if (val) {
+          order.addressLines.push({ text: val, isAdded: true });
+          saveState();
+          renderApp();
+          showToast('تمت إضافة العنوان الجديد باللون الأخضر');
+        }
+        closeModal('quickAddressModal');
+      };
+      document.getElementById('quickAddressModal').classList.remove('hidden');
+    }
+
+    // ==================== 5. عرض الواجهات والتبويبات ====================
+    function renderApp() {
+      updateBadges();
+      const container = document.getElementById('appContent');
+      switch (state.currentTab) {
+        case 'review':
+          container.innerHTML = renderReviewTab();
+          break;
+        case 'work':
+          container.innerHTML = renderWorkTableTab();
+          break;
+        case 'baskets':
+          container.innerHTML = renderBasketsTab();
+          break;
+        case 'journal':
+          container.innerHTML = renderJournalTab();
+          break;
+        case 'companies':
+          container.innerHTML = renderCompaniesTab();
+          break;
+      }
+    }
+
+    // --- تبويب 1: منتظر المراجعة ---
+    function renderReviewTab() {
+      const unreviewed = state.orders
+        .filter(o => !o.reviewed)
+        .sort((a, b) => a.createdAt - b.createdAt);
+
+      if (unreviewed.length === 0) {
+        return `
+          <div class="bg-white rounded-3xl p-8 text-center shadow-xs border border-slate-200 mt-4 space-y-3">
+            <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center text-2xl">
+              <i class="fa-solid fa-check-double"></i>
+            </div>
+            <h2 class="font-extrabold text-base text-slate-900">لا توجد طرود منتظرة للمراجعة</h2>
+            <p class="text-xs text-slate-500">جميع الطرود تمت مراجعتها ودخلت حيز الشغل الفعلي.</p>
+            <button onclick="openAddOrderModal()" class="bg-emerald-600 text-white font-extrabold text-xs px-5 py-3 rounded-2xl shadow">
+              + إضافة أوردر أو دفعة صور جديدة
+            </button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-2.5">
+          <div class="bg-rose-50 border border-rose-200 px-3 py-2.5 rounded-2xl flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping"></span>
+              <span class="font-extrabold text-xs text-rose-900">منتظر المراجعة (${unreviewed.length} طرود)</span>
+            </div>
+            <span class="text-[11px] font-bold text-rose-700">اضغط لمراجعة البيانات واعتمادها</span>
+          </div>
+
+          <div class="space-y-2">
+            ${unreviewed.map((o, idx) => {
+              const comp = getCompany(o.companyId);
+              const firstPhone = o.phones[0]?.number || 'بدون رقم';
+              const fullAddr = o.addressLines.map(a => a.text).join(' - ');
+              return `
+                <div onclick="openOrderCard('${o.id}')" class="bg-white rounded-2xl p-2.5 shadow-xs border-r-4 border-rose-600 flex items-center gap-2.5 active:scale-[0.99] transition cursor-pointer">
+                  <img src="${o.image}" class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" />
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="font-extrabold text-xs text-slate-900 truncate">${idx + 1}. ${o.customerName}</span>
+                      <span class="bg-rose-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0">قيد المراجعة</span>
+                    </div>
+                    <div class="text-[11px] font-bold text-slate-500 truncate mt-0.5">${comp.name} • <span dir="ltr">${firstPhone}</span></div>
+                    <div class="flex items-center justify-between mt-1">
+                      <span class="text-[11px] text-slate-700 truncate max-w-[65%]">${fullAddr}</span>
+                      <span class="font-extrabold text-xs text-emerald-700">${o.price} ج</span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // --- تبويب 2: حيز الشغل (الجدول المختصر سطر واحد + الفرز وتلوين حزم الموردين) ---
+    function renderWorkTableTab() {
+      let list = state.orders.filter(o => o.reviewed);
+
+      if (state.filterStatus !== 'all') {
+        list = list.filter(o => o.status === state.filterStatus);
+      }
+
+      // الفرز: حسب المورد (الأقدم أولاً داخل كل مورد) أو الأقدم عام
+      if (state.sortBy === 'company') {
+        list.sort((a, b) => {
+          if (a.companyId !== b.companyId) return a.companyId.localeCompare(b.companyId);
+          return a.createdAt - b.createdAt;
+        });
+      } else {
+        list.sort((a, b) => a.createdAt - b.createdAt);
+      }
+
+      // خلفيات لونية متناوبة لفصل حزم الموردين بصرياً
+      const groupBgPalette = ['bg-amber-50/90', 'bg-sky-50/90', 'bg-emerald-50/80', 'bg-purple-50/80'];
+      let lastCompanyId = null;
+      let colorIdx = -1;
+
+      const statusBadgeMap = {
+        pending: '<span class="w-2 h-2 rounded-full bg-blue-500 inline-block" title="قيد العمل"></span>',
+        delivered: '<span class="w-2 h-2 rounded-full bg-emerald-600 inline-block" title="تم التسليم"></span>',
+        partial: '<span class="w-2 h-2 rounded-full bg-amber-500 inline-block" title="تسليم جزئي"></span>',
+        postponed: '<span class="w-2 h-2 rounded-full bg-purple-600 inline-block" title="مؤجل"></span>',
+        cancelled: '<span class="w-2 h-2 rounded-full bg-rose-600 inline-block" title="ملغي"></span>'
+      };
+
+      return `
+        <div class="space-y-2.5">
+          <!-- شريط الفرز والفلترة -->
+          <div class="bg-white p-2.5 rounded-2xl shadow-xs border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-1.5 font-extrabold text-slate-700">
+                <i class="fa-solid fa-arrow-down-short-wide text-emerald-600"></i>
+                <span>الفرز:</span>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="state.sortBy='company'; saveState(); renderApp();"
+                  class="px-2.5 py-1 rounded-xl font-bold text-[11px] ${state.sortBy === 'company' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
+                  حسب المورد (الأقدم + تلوين)
+                </button>
+                <button onclick="state.sortBy='oldest'; saveState(); renderApp();"
+                  class="px-2.5 py-1 rounded-xl font-bold text-[11px] ${state.sortBy === 'oldest' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
+                  الأقدم زمنياً
+                </button>
+              </div>
+            </div>
+
+            <!-- فلتر الحالة السريع -->
+            <div class="flex gap-1 overflow-x-auto no-scrollbar text-[11px] font-bold">
+              ${[
+                { id: 'all', label: 'الكل' },
+                { id: 'pending', label: 'قيد الشغل' },
+                { id: 'delivered', label: 'مُسلّم' },
+                { id: 'partial', label: 'جزئي' },
+                { id: 'postponed', label: 'مؤجل' },
+                { id: 'cancelled', label: 'ملغي' }
+              ].map(f => `
+                <button onclick="state.filterStatus='${f.id}'; saveState(); renderApp();"
+                  class="px-2.5 py-1 rounded-lg shrink-0 ${state.filterStatus === f.id ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}">
+                  ${f.label}
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="text-[10px] text-slate-500 flex items-center justify-between pt-0.5 border-t border-slate-100">
+              <span>• اضغط <strong>الاسم</strong> للبطاقة</span>
+              <span>• مطوّل على <strong>الرقم</strong> للنسخ</span>
+              <span>• مطوّل على <strong>العنوان</strong> للتعديل</span>
+            </div>
+          </div>
+
+          <!-- الجدول المختصر (سطر واحد لكل طرد) -->
+          <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+            <div class="grid grid-cols-12 bg-slate-800 text-white text-[10px] font-extrabold py-2 px-2">
+              <div class="col-span-4">العميل / المورد</div>
+              <div class="col-span-3 text-center">التليفون</div>
+              <div class="col-span-3">العنوان (سطر)</div>
+              <div class="col-span-2 text-left">القيمة</div>
+            </div>
+
+            ${list.length === 0 ? '<div class="p-6 text-center text-xs text-slate-400 font-bold">لا توجد طرود مطابقة في حيز الشغل</div>' : ''}
+
+            <div class="divide-y divide-slate-200">
+              ${list.map((o, idx) => {
+                const comp = getCompany(o.companyId);
+                if (o.companyId !== lastCompanyId) {
+                  lastCompanyId = o.companyId;
+                  colorIdx = (colorIdx + 1) % groupBgPalette.length;
+                }
+                const rowBg = state.sortBy === 'company' ? groupBgPalette[colorIdx] : 'bg-white';
+                const primaryPhone = o.phones[0]?.number || '—';
+                const hasAddedPhone = o.phones.some(p => p.isAdded);
+                const fullAddress = o.addressLines.map(a => a.text).join(' • ');
+                const hasAddedAddr = o.addressLines.some(a => a.isAdded);
+
+                return `
+                  <div class="grid grid-cols-12 items-center py-2.5 px-2 text-[11px] ${rowBg} transition">
+                    <!-- العمود 1: الاسم والرقم التسلسلي -> فتح البطاقة -->
+                    <div onclick="openOrderCard('${o.id}')" class="col-span-4 pr-0.5 cursor-pointer min-w-0">
+                      <div class="font-extrabold text-slate-900 truncate flex items-center gap-1">
+                        ${statusBadgeMap[o.status]}
+                        <span>${idx + 1}. ${o.customerName}</span>
+                      </div>
+                      <div class="text-[9px] font-bold text-slate-500 truncate">${comp.name}</div>
+                    </div>
+
+                    <!-- العمود 2: التليفون -> ضغط مطول للنسخ -->
+                    <div
+                      onmousedown="startLongPress(() => copyPhone('${primaryPhone}'))"
+                      onmouseup="cancelLongPress()"
+                      onmouseleave="cancelLongPress()"
+                      ontouchstart="startLongPress(() => copyPhone('${primaryPhone}'))"
+                      ontouchend="cancelLongPress()"
+                      onclick="openOrderCard('${o.id}')"
+                      class="col-span-3 text-center font-extrabold cursor-pointer px-1 truncate ${hasAddedPhone ? 'text-emerald-700' : 'text-slate-800'}" dir="ltr">
+                      ${primaryPhone}
+                    </div>
+
+                    <!-- العمود 3: العنوان المختصر في سطر واحد -> ضغط مطول لإضافة عنوان -->
+                    <div
+                      onmousedown="startLongPress(() => openQuickAddressEdit('${o.id}'))"
+                      onmouseup="cancelLongPress()"
+                      onmouseleave="cancelLongPress()"
+                      ontouchstart="startLongPress(() => openQuickAddressEdit('${o.id}'))"
+                      ontouchend="cancelLongPress()"
+                      onclick="openOrderCard('${o.id}')"
+                      class="col-span-3 truncate cursor-pointer font-bold px-1 ${hasAddedAddr ? 'text-emerald-800' : 'text-slate-700'}">
+                      ${fullAddress}
+                    </div>
+
+                    <!-- العمود 4: القيمة -->
+                    <div onclick="openOrderCard('${o.id}')" class="col-span-2 text-left font-extrabold text-emerald-700 cursor-pointer">
+                      ${o.status === 'partial' ? `${o.collectedAmount}/${o.price}` : o.price} ج
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- تبويب 3: السلال والكروت الثابتة ---
+    function renderBasketsTab() {
+      const reviewedOrders = state.orders.filter(o => o.reviewed);
+      const filtered = state.selectedBasket === 'all'
+        ? reviewedOrders
+        : reviewedOrders.filter(o => o.basket === state.selectedBasket);
+
+      return `
+        <div class="space-y-3">
+          <!-- شريط اختيار السلة + إضافة سلة جديدة -->
+          <div class="bg-white p-2.5 rounded-2xl shadow-xs border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-xs text-slate-800"><i class="fa-solid fa-basket-shopping text-amber-600 ml-1"></i> تصنيف السلال / الباسكتات:</span>
+              <button onclick="promptNewBasket()" class="text-[11px] bg-slate-900 text-white font-bold px-2.5 py-1 rounded-xl">
+                + سلة جديدة
+              </button>
+            </div>
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs font-bold">
+              <button onclick="state.selectedBasket='all'; saveState(); renderApp();"
+                class="px-3 py-1.5 rounded-xl shrink-0 ${state.selectedBasket === 'all' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}">
+                الكل (${reviewedOrders.length})
+              </button>
+              ${state.baskets.map(b => {
+                const cnt = reviewedOrders.filter(o => o.basket === b).length;
+                return `
+                  <button onclick="state.selectedBasket='${b}'; saveState(); renderApp();"
+                    class="px-3 py-1.5 rounded-xl shrink-0 ${state.selectedBasket === b ? 'bg-amber-500 text-slate-950 font-extrabold' : 'bg-slate-100 text-slate-700'}">
+                    ${b} (${cnt})
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- الكروت الثابتة (حجم ثابت بدون زووم + صورة مصغرة أسفل اليسار لتعريف الطرد في السلة) -->
+          <div class="space-y-2.5">
+            ${filtered.length === 0 ? '<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-400 font-bold">لا توجد طرود في هذه السلة</div>' : ''}
+
+            ${filtered.map(o => {
+              const comp = getCompany(o.companyId);
+              const statusBorder = {
+                pending: 'border-slate-300',
+                delivered: 'border-emerald-500 bg-emerald-50/30',
+                partial: 'border-amber-500 bg-amber-50/30',
+                postponed: 'border-purple-400 bg-purple-50/20',
+                cancelled: 'border-rose-400 bg-rose-50/20'
+              }[o.status] || 'border-slate-300';
+
+              return `
+                <div class="basket-card bg-white rounded-3xl p-3 shadow-xs border-2 ${statusBorder} flex flex-col justify-between relative">
+                  <!-- الجزء العلوي: الاسم والقيمة والسلة -->
+                  <div onclick="openOrderCard('${o.id}')" class="flex items-start justify-between gap-2 cursor-pointer">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-extrabold text-sm text-slate-900 truncate">${o.customerName}</span>
+                        <span class="text-[10px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-full shrink-0">${o.basket}</span>
+                      </div>
+                      <div class="text-[10px] font-bold text-slate-500">${comp.name}</div>
+                    </div>
+                    <div class="text-left shrink-0">
+                      <div class="font-extrabold text-sm text-emerald-700">${o.price} ج.م</div>
+                      <div class="text-[10px] font-bold text-slate-500">
+                        <i class="fa-solid fa-phone text-blue-600"></i> ${o.callCount} |
+                        <i class="fa-brands fa-whatsapp text-emerald-600"></i> ${o.waCount}
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- الجزء الأوسط: العنوان في أسطر واضحة (الأصل أسود والإضافة أخضر) -->
+                  <div onclick="openOrderCard('${o.id}')" class="my-1 space-y-0.5 overflow-hidden max-h-14 cursor-pointer">
+                    ${o.addressLines.map(line => `
+                      <div class="text-[11px] font-bold truncate ${line.isAdded ? 'text-emerald-700' : 'text-slate-800'}">
+                        <i class="fa-solid fa-location-dot text-[9px] ml-1 opacity-70"></i>${line.text}
+                      </div>
+                    `).join('')}
+                  </div>
+
+                  <!-- الجزء السفلي: الأرقام وأزرارها يميناً + الصورة المصغرة في الربع السفلي الأيسر -->
+                  <div class="flex items-end justify-between gap-2 pt-1 border-t border-slate-100">
+                    <div class="flex-1 space-y-1 overflow-hidden">
+                      ${o.phones.slice(0, 2).map(p => `
+                        <div class="flex items-center justify-between bg-slate-50 px-2 py-1 rounded-xl border border-slate-200">
+                          <span class="text-[11px] font-extrabold ${p.isAdded ? 'text-emerald-700' : 'text-slate-900'}" dir="ltr">${p.number}</span>
+                          <div class="flex items-center gap-1">
+                            <button onclick="triggerCall('${o.id}', '${p.number}')" class="w-6 h-6 rounded-lg bg-blue-600 text-white text-[10px] flex items-center justify-center">
+                              <i class="fa-solid fa-phone"></i>
+                            </button>
+                            <button onclick="triggerWhatsApp('${o.id}', '${p.number}', false)" class="w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs flex items-center justify-center">
+                              <i class="fa-brands fa-whatsapp"></i>
+                            </button>
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+
+                    <!-- صورة مصغرة ثابتة في ركن الكارت السفلي الأيسر -->
+                    <div onclick="zoomImage('${o.image}')" class="w-16 h-14 rounded-xl overflow-hidden border border-slate-300 shrink-0 cursor-pointer relative shadow-xs">
+                      <img src="${o.image}" class="w-full h-full object-cover" />
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function promptNewBasket() {
+      const box = document.getElementById('appContent');
+      const existingInput = document.getElementById('newBasketInlineBox');
+      if (existingInput) return;
+      const div = document.createElement('div');
+      div.id = 'newBasketInlineBox';
+      div.className = 'bg-amber-50 border border-amber-300 p-3 rounded-2xl mb-3 flex gap-2';
+      div.innerHTML = `
+        <input type="text" id="newBasketNameField" placeholder="اسم السلة الجديدة (مثال: سلة 4 - العصر)" class="flex-1 p-2 rounded-xl border border-amber-400 text-xs font-bold bg-white" />
+        <button onclick="saveNewBasketInline()" class="bg-amber-600 text-white font-extrabold text-xs px-3 rounded-xl">حفظ</button>
+        <button onclick="renderApp()" class="bg-slate-200 text-slate-700 font-bold text-xs px-2.5 rounded-xl">إلغاء</button>
+      `;
+      box.prepend(div);
+    }
+
+    function saveNewBasketInline() {
+      const val = document.getElementById('newBasketNameField').value.trim();
+      if (val && !state.baskets.includes(val)) {
+        state.baskets.push(val);
+        state.selectedBasket = val;
+        saveState();
+        showToast('تمت إضافة السلة الجديدة');
+      }
+      renderApp();
+    }
+
+    // --- تبويب 4: اليومية والتقفيلة التلقائية ---
+    function renderJournalTab() {
+      const totalReceived = state.orders.length;
+      const totalReviewed = state.orders.filter(o => o.reviewed).length;
+      const fullDelivered = state.orders.filter(o => o.status === 'delivered');
+      const partialDelivered = state.orders.filter(o => o.status === 'partial');
+      const cancelledOrders = state.orders.filter(o => o.status === 'cancelled');
+      const postponedOrders = state.orders.filter(o => o.status === 'postponed');
+      const pendingWorkOrders = state.orders.filter(o => o.reviewed && o.status === 'pending');
+
+      // الطرود المهندلة (غير المسلمة): التي تم العمل عليها اليوم ولم تُسلّم كلياً أو جزئياً
+      const handledNotDelivered = state.orders.filter(o =>
+        o.handledToday && o.status !== 'delivered' && o.status !== 'partial'
+      ).length;
+
+      // الطرود الباقية في حيازتك فعلياً للعدّ: (المؤجلة + المنتظرة للشغل القادم) + (الملغاة التي لا تزال معك)
+      const waitingNextWork = postponedOrders.length + pendingWorkOrders.length;
+      const inHandTotal = waitingNextWork + cancelledOrders.length;
+
+      // إجمالي المبالغ المحصلة اليوم (التسليم الكلي + الجزء المحصل من التسليم الجزئي)
+      const totalCollectedMoney =
+        fullDelivered.reduce((s, o) => s + Number(o.collectedAmount || o.price), 0) +
+        partialDelivered.reduce((s, o) => s + Number(o.collectedAmount || 0), 0);
+
+      // حساب العمولة لكل شركة بناءً على الطرود المسلمة (كلي + جزئي)
+      let totalCommission = 0;
+      let totalCommissionParcels = 0;
+
+      const companyBreakdown = state.companies.map(comp => {
+        const compOrders = state.orders.filter(o => o.companyId === comp.id);
+        const compDelivered = compOrders.filter(o => o.status === 'delivered');
+        const compPartial = compOrders.filter(o => o.status === 'partial');
+        const compCancelled = compOrders.filter(o => o.status === 'cancelled');
+        const partialRetPieces = compPartial.reduce((s, o) => s + Number(o.returnedPieces || 0), 0);
+
+        const compCollected =
+          compDelivered.reduce((s, o) => s + Number(o.collectedAmount || o.price), 0) +
+          compPartial.reduce((s, o) => s + Number(o.collectedAmount || 0), 0);
+
+        const compSuccessCount = compDelivered.length + compPartial.length;
+        const compComm = compSuccessCount * Number(comp.commission || 0);
+        totalCommission += compComm;
+        totalCommissionParcels += compSuccessCount;
+
+        return {
+          comp,
+          deliveredCount: compDelivered.length,
+          partialCount: compPartial.length,
+          collected: compCollected,
+          returnedFullCount: compCancelled.length,
+          partialRetPieces,
+          commissionAmount: compComm,
+          netForCompany: compCollected - compComm
+        };
+      });
+
+      const netPayableToCompanies = totalCollectedMoney - totalCommission;
+
+      return `
+        <div class="space-y-3">
+          <div class="bg-slate-900 text-white p-3.5 rounded-3xl shadow">
+            <div class="flex items-center justify-between">
+              <h2 class="font-extrabold text-sm flex items-center gap-2">
+                <i class="fa-solid fa-book-open text-emerald-400"></i>
+                <span>دفتر اليومية وتقفيلة العهدة</span>
+              </h2>
+              <span class="text-[11px] bg-slate-800 text-emerald-300 px-2.5 py-0.5 rounded-full font-bold">تحديث تلقائي</span>
+            </div>
+          </div>
+
+          <!-- أسطر اليومية المتتالية الواضحة -->
+          <div class="bg-white rounded-3xl p-3.5 shadow-xs border border-slate-200 divide-y divide-slate-100 text-xs">
+            <div class="py-2 flex items-center justify-between">
+              <span class="font-bold text-slate-600">الطرود المستلمة اليوم:</span>
+              <span class="font-extrabold text-sm text-slate-900">${totalReceived} طرد</span>
+            </div>
+            <div class="py-2 flex items-center justify-between">
+              <span class="font-bold text-slate-600">الطرود المراجعة اليوم:</span>
+              <span class="font-extrabold text-sm text-blue-700">${totalReviewed} طرد</span>
+            </div>
+            <div class="py-2 flex items-center justify-between">
+              <span class="font-bold text-slate-600">الطرود المُسلّمة (كلي):</span>
+              <span class="font-extrabold text-sm text-emerald-700">${fullDelivered.length} طرد</span>
+            </div>
+            <div class="py-2 flex items-center justify-between">
+              <span class="font-bold text-slate-600">طرود التسليم الجزئي (خانة مستقلة):</span>
+              <span class="font-extrabold text-sm text-amber-600">${partialDelivered.length} طرد</span>
+            </div>
+            <div class="py-2 flex items-center justify-between">
+              <span class="font-bold text-slate-600">الطرود المهندلة (غير المسلمة):</span>
+              <span class="font-extrabold text-sm text-slate-800">${handledNotDelivered} طرد</span>
+            </div>
+            <div class="py-2 flex items-center justify-between">
+              <span class="font-bold text-slate-600">ما تم إلغاؤه (راجع للشركات):</span>
+              <span class="font-extrabold text-sm text-rose-600">${cancelledOrders.length} طرد</span>
+            </div>
+
+            <!-- عدّاد الطرود الباقية في حيازتك للمطابقة الفعلية -->
+            <div class="py-2.5 bg-amber-50/80 -mx-3.5 px-3.5 rounded-xl my-1">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-amber-950">الطرود الباقية في حيازتك (للعدّ الفعلي):</span>
+                <span class="font-extrabold text-base text-amber-900">${inHandTotal} طرد</span>
+              </div>
+              <div class="text-[11px] text-amber-800 mt-0.5 font-bold">
+                تفصيل العهدة: (${waitingNextWork} مؤجل/ينتظر الشغل) + (${cancelledOrders.length} ملغي في عهدتك)
+              </div>
+            </div>
+          </div>
+
+          <!-- ملخص التحصيل وتصفية العمولة -->
+          <div class="bg-slate-900 text-white rounded-3xl p-4 shadow space-y-2 text-xs">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span class="text-slate-300 font-bold">إجمالي المبالغ المحصلة اليوم (قبل الخصم):</span>
+              <span class="font-extrabold text-base text-emerald-400">${totalCollectedMoney} ج.م</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300 font-bold">نصيبك / عمولتك (${totalCommissionParcels} طرد مُسلّم/جزئي):</span>
+              <span class="font-extrabold text-sm text-amber-400">- ${totalCommission} ج.م</span>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+              <span class="font-extrabold text-white">الصافي المستحق للشركات بعد خصم العمولة:</span>
+              <span class="font-extrabold text-lg text-white">${netPayableToCompanies} ج.م</span>
+            </div>
+          </div>
+
+          <!-- تفصيل الشركات في اليومية (سطر واضح لكل شركة) -->
+          <div class="bg-white rounded-3xl p-3.5 shadow-xs border border-slate-200 space-y-2">
+            <h3 class="font-extrabold text-xs text-slate-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-building-circle-check text-emerald-600"></i>
+              <span>تفصيل الشركات اليوم (المُسلّم — التحصيل — المرتجع):</span>
+            </h3>
+            <div class="space-y-2">
+              ${companyBreakdown.map(item => `
+                <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-extrabold text-slate-900">${item.comp.name}</span>
+                    <button onclick="openCompanyReport('${item.comp.id}')" class="text-[11px] bg-rose-50 text-rose-700 border border-rose-200 font-extrabold px-2.5 py-0.5 rounded-lg">
+                      <i class="fa-solid fa-file-pdf ml-1"></i>تقرير PDF
+                    </button>
+                  </div>
+                  <div class="text-[11px] font-bold text-slate-700 flex flex-wrap gap-x-3 gap-y-1">
+                    <span class="text-emerald-700">مُسلّم: ${item.deliveredCount} ${item.partialCount ? `(+${item.partialCount} جزئي)` : ''}</span>
+                    <span class="text-slate-900">تحصيل: ${item.collected} ج</span>
+                    <span class="text-rose-700">مرتجع: ${item.returnedFullCount} طرد ${item.partialRetPieces ? `(+${item.partialRetPieces} قطعة جزئي)` : ''}</span>
+                  </div>
+                  <div class="text-[10px] text-slate-500 font-bold">
+                    عمولتك (${item.comp.commission} ج/طرد): ${item.commissionAmount} ج — صافي الشركة: <strong class="text-slate-800">${item.netForCompany} ج</strong>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- تبويب 5: الشركات والتقارير PDF ---
+    function renderCompaniesTab() {
+      return `
+        <div class="space-y-3">
+          <!-- إضافة شركة جديدة -->
+          <div class="bg-white p-3.5 rounded-3xl shadow-xs border border-slate-200 space-y-2.5 text-xs">
+            <h2 class="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-building text-emerald-600"></i>
+              <span>إضافة شركة / مورد جديد</span>
+            </h2>
+            <div class="grid grid-cols-1 gap-2">
+              <input type="text" id="compNameInput" placeholder="اسم الشركة أو المورد" class="p-2.5 rounded-xl border border-slate-300 font-bold" />
+              <div class="grid grid-cols-2 gap-2">
+                <input type="tel" id="compPhoneInput" placeholder="رقم تليفون الشركة" class="p-2.5 rounded-xl border border-slate-300 font-bold" />
+                <input type="number" id="compCommInput" placeholder="العمولة للطرد (مثال: 30)" class="p-2.5 rounded-xl border border-slate-300 font-bold" />
+              </div>
+              <button onclick="addNewCompany()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 rounded-xl shadow">
+                + حفظ الشركة
+              </button>
+            </div>
+          </div>
+
+          <!-- قائمة الشركات وتقاريرها -->
+          <div class="space-y-2">
+            ${state.companies.map(c => {
+              const count = state.orders.filter(o => o.companyId === c.id).length;
+              return `
+                <div class="bg-white p-3.5 rounded-3xl shadow-xs border border-slate-200 space-y-2 text-xs">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <div class="font-extrabold text-sm text-slate-900">${c.name}</div>
+                      <div class="text-[11px] font-bold text-slate-500">تليفون: <span dir="ltr">${c.phone || '—'}</span> • إجمالي الطرود: ${count}</div>
+                    </div>
+                    <div class="bg-amber-100 text-amber-900 font-extrabold px-2.5 py-1 rounded-xl text-[11px]">
+                      العمولة: ${c.commission} ج
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
+                    <button onclick="openAddOrderModal('${c.id}')" class="flex-1 bg-slate-900 text-white font-bold py-2 rounded-xl">
+                      + إدخال طرود للشركة
+                    </button>
+                    <button onclick="openCompanyReport('${c.id}')" class="flex-1 bg-rose-600 text-white font-extrabold py-2 rounded-xl flex items-center justify-center gap-1.5 shadow">
+                      <i class="fa-solid fa-file-pdf"></i>
+                      <span>كشف حساب PDF</span>
+                    </button>
+                    <button onclick="editCompanyCommission('${c.id}')" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold" title="تعديل العمولة">
+                      <i class="fa-solid fa-pen"></i>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- زر إعادة ضبط البيانات التجريبية -->
+          <div class="pt-2 text-center">
+            <button onclick="resetDemoData()" class="text-[11px] text-slate-400 underline font-bold">
+              إعادة تحميل البيانات التجريبية الافتراضية
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function addNewCompany() {
+      const name = document.getElementById('compNameInput').value.trim();
+      const phone = document.getElementById('compPhoneInput').value.trim();
+      const comm = Number(document.getElementById('compCommInput').value) || 30;
+      if (!name) {
+        showToast('اكتب اسم الشركة أولاً', 'error');
+        return;
+      }
+      state.companies.push({
+        id: 'c-' + Date.now(),
+        name,
+        phone,
+        commission: comm
+      });
+      saveState();
+      renderApp();
+      showToast('تمت إضافة الشركة بنجاح');
+    }
+
+    function editCompanyCommission(companyId) {
+      const comp = getCompany(companyId);
+      const box = document.getElementById('appContent');
+      const existing = document.getElementById('editCommBox');
+      if (existing) existing.remove();
+      const div = document.createElement('div');
+      div.id = 'editCommBox';
+      div.className = 'bg-amber-50 border border-amber-300 p-3 rounded-2xl mb-3 space-y-2 text-xs';
+      div.innerHTML = `
+        <div class="font-extrabold text-amber-950">تعديل بيانات: ${comp.name}</div>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="tel" id="updCompPhone" value="${comp.phone}" placeholder="تليفون الشركة" class="p-2 rounded-xl border border-amber-300 bg-white font-bold" />
+          <input type="number" id="updCompComm" value="${comp.commission}" placeholder="العمولة" class="p-2 rounded-xl border border-amber-300 bg-white font-bold" />
+        </div>
+        <div class="flex gap-2">
+          <button onclick="saveCompanyEdit('${companyId}')" class="flex-1 bg-emerald-600 text-white font-extrabold py-2 rounded-xl">حفظ التعديل</button>
+          <button onclick="renderApp()" class="px-3 py-2 rounded-xl bg-slate-200 font-bold">إلغاء</button>
+        </div>
+      `;
+      box.prepend(div);
+    }
+
+    function saveCompanyEdit(companyId) {
+      const comp = state.companies.find(c => c.id === companyId);
+      if (!comp) return;
+      comp.phone = document.getElementById('updCompPhone').value.trim();
+      comp.commission = Number(document.getElementById('updCompComm').value) || 0;
+      saveState();
+      renderApp();
+      showToast('تم تحديث عمولة وبيانات الشركة');
+    }
+
+    // ==================== 6. توليد تقرير المورد القابل للتصدير PDF ====================
+    function openCompanyReport(companyId) {
+      const comp = getCompany(companyId);
+      const compOrders = state.orders.filter(o => o.companyId === companyId);
+      const delivered = compOrders.filter(o => o.status === 'delivered');
+      const partial = compOrders.filter(o => o.status === 'partial');
+      const cancelled = compOrders.filter(o => o.status === 'cancelled');
+      const pending = compOrders.filter(o => o.status === 'pending' || o.status === 'postponed');
+
+      const totalCollected =
+        delivered.reduce((s, o) => s + Number(o.collectedAmount || o.price), 0) +
+        partial.reduce((s, o) => s + Number(o.collectedAmount || 0), 0);
+
+      const partialRetPieces = partial.reduce((s, o) => s + Number(o.returnedPieces || 0), 0);
+      const totalSuccessParcels = delivered.length + partial.length;
+      const commissionTotal = totalSuccessParcels * Number(comp.commission || 0);
+      const netDueToSupplier = totalCollected - commissionTotal;
+
+      const todayStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+
+      const statusTextMap = {
+        delivered: 'تم التسليم',
+        partial: 'تسليم جزئي',
+        cancelled: 'مرتجع / ملغي',
+        postponed: 'مؤجل',
+        pending: 'قيد العمل'
+      };
+
+      const reportHtml = `
+        <div class="border-2 border-slate-800 rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between border-b-2 border-slate-200 pb-3">
+            <div>
+              <div class="text-base font-extrabold text-slate-900">كشف حساب وموقف الطرود</div>
+              <div class="text-sm font-extrabold text-emerald-700 mt-0.5">${comp.name}</div>
+            </div>
+            <div class="text-left text-[11px] text-slate-600 font-bold">
+              <div>التاريخ: ${todayStr}</div>
+              <div>خط السير: ${state.currentCity}</div>
+            </div>
+          </div>
+
+          <!-- ملخص الأعداد -->
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="bg-slate-100 p-2 rounded-xl">
+              <div class="text-[10px] text-slate-500 font-bold">إجمالي الطرود</div>
+              <div class="text-sm font-extrabold text-slate-900">${compOrders.length}</div>
+            </div>
+            <div class="bg-emerald-50 p-2 rounded-xl border border-emerald-200">
+              <div class="text-[10px] text-emerald-700 font-bold">مُسلّم كلي</div>
+              <div class="text-sm font-extrabold text-emerald-800">${delivered.length}</div>
+            </div>
+            <div class="bg-amber-50 p-2 rounded-xl border border-amber-200">
+              <div class="text-[10px] text-amber-700 font-bold">تسليم جزئي</div>
+              <div class="text-sm font-extrabold text-amber-800">${partial.length}</div>
+            </div>
+            <div class="bg-rose-50 p-2 rounded-xl border border-rose-200">
+              <div class="text-[10px] text-rose-700 font-bold">مرتجع كلي</div>
+              <div class="text-sm font-extrabold text-rose-800">${cancelled.length}</div>
+            </div>
+          </div>
+
+          <!-- جدول مختصر لطرود الشركة -->
+          <div>
+            <div class="font-extrabold text-slate-800 mb-1.5">بيان الطرود والحالات:</div>
+            <table class="w-full text-right border-collapse border border-slate-300 text-[11px]">
+              <thead>
+                <tr class="bg-slate-800 text-white">
+                  <th class="p-1.5 border border-slate-300">#</th>
+                  <th class="p-1.5 border border-slate-300">اسم العميل</th>
+                  <th class="p-1.5 border border-slate-300">قيمة الطرد</th>
+                  <th class="p-1.5 border border-slate-300">المُحصّل</th>
+                  <th class="p-1.5 border border-slate-300">الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${compOrders.map((o, idx) => `
+                  <tr>
+                    <td class="p-1.5 border border-slate-300 font-bold">${idx + 1}</td>
+                    <td class="p-1.5 border border-slate-300 font-bold">${o.customerName}</td>
+                    <td class="p-1.5 border border-slate-300">${o.price} ج</td>
+                    <td class="p-1.5 border border-slate-300 font-extrabold text-emerald-700">
+                      ${o.status === 'delivered' ? o.price : (o.status === 'partial' ? o.collectedAmount : 0)} ج
+                    </td>
+                    <td class="p-1.5 border border-slate-300 font-bold">
+                      ${statusTextMap[o.status] || o.status}
+                      ${o.status === 'partial' ? ` (مرتجع ${o.returnedPieces} قطعة)` : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- الخلاصة المالية النهائية للمورد -->
+          <div class="bg-slate-50 border border-slate-300 rounded-2xl p-3 space-y-1.5 text-xs">
+            <div class="flex justify-between">
+              <span class="font-bold text-slate-600">إجمالي المبالغ المحصلة من العملاء:</span>
+              <span class="font-extrabold text-slate-900">${totalCollected} ج.م</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="font-bold text-slate-600">خصم عمولة التوصيل (${totalSuccessParcels} طرد × ${comp.commission} ج):</span>
+              <span class="font-extrabold text-rose-700">- ${commissionTotal} ج.م</span>
+            </div>
+            <div class="flex justify-between border-t border-slate-300 pt-1.5 text-sm">
+              <span class="font-extrabold text-slate-900">الصافي المستحق للشركة:</span>
+              <span class="font-extrabold text-emerald-700">${netDueToSupplier} ج.م</span>
+            </div>
+            <div class="pt-1 text-[11px] font-bold text-amber-900 bg-amber-50 p-2 rounded-xl border border-amber-200">
+              عهدة المرتجعات الواجب تسليمها للشركة: <strong>${cancelled.length} طرد مرتجع كامل</strong>
+              ${partialRetPieces > 0 ? ` + <strong>${partialRetPieces} قطعة مرتجع جزئي</strong>` : ''}
+              ${pending.length > 0 ? ` | (متبقي ${pending.length} طرد قيد العمل/مؤجل)` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('pdf-print-area').innerHTML = reportHtml;
+      document.getElementById('companyReportModal').classList.remove('hidden');
+    }
+
+    function resetDemoData() {
+      state = JSON.parse(JSON.stringify(defaultState));
+      saveState();
+      renderApp();
+      showToast('تمت استعادة البيانات التجريبية بنجاح');
+    }
+
+    // تشغيل التطبيق عند التحميل
+    window.onload = function () {
+      document.getElementById('currentCityInput').value = state.currentCity;
+      renderApp();
+    };
+  </script>
+</body>
+</html>
